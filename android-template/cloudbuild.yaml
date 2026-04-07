@@ -1,0 +1,44 @@
+steps:
+  # Step 1: Replace placeholders in strings.xml
+  # We use sed to swap the placeholders with actual values passed as substitutions
+  - name: 'ubuntu'
+    id: 'Replace Placeholders'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        sed -i "s/APP_NAME/${_APP_NAME}/g" app/src/main/res/values/strings.xml
+        # Using | as a delimiter for sed because URLs contain slashes
+        sed -i "s|TARGET_URL|${_TARGET_URL}|g" app/src/main/res/values/strings.xml
+
+  # Step 2: Build the APK
+  # We use a community or custom Android builder image. 
+  # Note: You may need to ensure gradlew is executable
+  - name: 'gcr.io/cloud-builders/gradle'
+    id: 'Build APK'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        chmod +x gradlew
+        ./gradlew assembleRelease
+
+  # Step 3: Sign the APK (Optional but recommended for production)
+  # For this template, we'll stick to the unsigned/debug release for simplicity
+  
+# Step 4: Store the finished APK in Google Cloud Storage
+artifacts:
+  objects:
+    location: 'gs://${_BUCKET_NAME}/outputs/${_APP_ID}/'
+    paths: ['app/build/outputs/apk/release/*.apk']
+
+# Default values for substitutions (can be overridden when triggering the build)
+substitutions:
+  _APP_NAME: 'Web2APK App'
+  _TARGET_URL: 'https://example.com'
+  _BUCKET_NAME: 'your-gcs-bucket-name'
+  _APP_ID: 'unique-app-id'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  dynamic_substitutions: true
